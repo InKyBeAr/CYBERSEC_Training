@@ -1,0 +1,58 @@
+# Day 1 — 15 Dec 2026
+
+## Defense: Phishing triage (practice case)
+
+What happened: priya.n received a phishing email from a lookalike domain
+(micros0ft-secure.example) and clicked its password link. The attacker
+then signed in to her account.
+
+Evidence:
+- 09:14 email delivered, SPF/DKIM/DMARC pass (attacker's own domain, not Microsoft's)
+- 09:21 GET /login 200
+- 09:22 POST /login 302 (credentials likely submitted)
+- 09:31 successful sign-in from 198.51.100.77, new country, MFA approved
+
+Verdict: True positive, account compromised
+ATT&CK: T1566.002 (phishing link), T1078 (valid accounts)
+
+Actions:
+1. Disable account, revoke sessions, reset password
+2. Block sender domain, URL and IP; remove email from all mailboxes
+3. Check inbox rules, new MFA devices, sent mail, file downloads
+4. Find other recipients and clickers
+5. Escalate to L2
+
+Key lesson: SPF/DKIM/DMARC pass only proves the email really came from
+the sender's domain — not that the domain is safe. An attacker can own
+a lookalike domain and pass all three.
+
+---
+
+## Offense: SQL injection (PortSwigger Apprentice)
+
+### Lab 1 — SQLi, retrieve hidden data
+- Endpoint: /filter?category=Gifts
+- Payload 1: `category=Gifts'` → 500 error → confirms input reaches the DB unescaped
+- Payload 2: `category=Gifts'--` → comments out `AND released = 1` → unreleased item appears
+- Payload 3: `category=Gifts' OR 1=1--` → condition always true → all products shown
+- ATT&CK: T1190 (exploit public-facing application)
+
+### Lab 2 — SQLi, login bypass
+- Endpoint: /my-account login form
+- Testing approach: put `'` alone in Username first to check for a different/unusual
+  error vs a normal wrong-password error — that's the signal input reaches the DB
+- Payload: `Username: administrator'--` / Password: anything
+- Comments out the password check in the query → logged in as administrator
+  with no valid password
+- ATT&CK: T1190
+
+Key lesson: always test with a lone `'` first and compare the response to a known
+normal failure, before trying an exploit payload. Confirms the vuln before exploiting it.
+
+---
+
+## AWS lab
+- Created IAM user `sidharth-lab` (AdministratorAccess), console access enabled,
+  passkey MFA added
+- Monthly budget alert set: $20, notify at 50%, credits excluded from calculation
+- Account still in new-account verification, EC2/CloudShell launch pending

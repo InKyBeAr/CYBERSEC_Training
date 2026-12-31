@@ -1,5 +1,5 @@
-# JWT Auth Bypass — Labs 3–5 (PortSwigger)
-Date: 30 Dec 2026
+# JWT Auth Bypass — Labs 3–6 (PortSwigger)
+Date: 30–31 Dec 2026
 
 ---
 
@@ -82,11 +82,43 @@ follow an arbitrary URL supplied in a token.
 
 ---
 
-## Common theme across all three
+## Lab 6: `kid` Header Path Traversal
+
+**What happened:** The application uses the `kid` header value to load the
+signing key directly from the filesystem (e.g. `read_file("/app/keys/" +
+kid)`), without sanitizing it.
+
+**How found:** Token used HS256 with a `kid` set to what looked like a
+UUID — a candidate for a filesystem/database lookup rather than a trusted
+keyset reference.
+
+**Exploit:**
+1. Changed the payload's `sub` claim to `administrator`.
+2. Set the header's `kid` to a path traversal string pointing at `/dev/null`
+   (always empty):
+   ```json
+   "kid": "../../../../../../../../../../dev/null"
+   ```
+3. Created a symmetric key in JWT Editor with an **empty secret** (matching
+   what the server would read from `/dev/null`).
+4. Signed the token with that empty-secret key, keeping the custom `kid`
+   value intact ("Don't modify header" option), and sent it to `/admin`.
+
+**Impact:** Full authentication bypass — turned a path traversal primitive
+into a known, attacker-chosen signing key.
+
+**Fix:** Never derive file paths from user-controlled input. Validate `kid`
+against a strict allowlist of known key IDs (or avoid filesystem-based key
+lookups by `kid` entirely).
+
+---
+
+## Common theme across all four
 
 Every one of these bugs comes down to the same root mistake: **trusting
 something the token itself claims about how it should be verified** — a
-weak-but-known secret, an embedded key, or a pointer to a key. A correctly
+weak-but-known secret, an embedded key, a pointer to a key, or a path to a
+key file. A correctly
 implemented JWT verifier should only use keys/secrets it already owns and
 trusts, never anything supplied by the token.
 
